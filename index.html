@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activa tu suscripción · Booking.Nails💅🏻</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #FFF5F7; color: #222; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 32px 20px; text-align: center; }
+  h1 { color: #C2254F; font-size: 28px; margin: 0 0 4px; }
+  .tag { color: #888; font-size: 14px; margin: 0 0 24px; }
+  .card { background: #fff; border-radius: 16px; padding: 24px 20px; box-shadow: 0 2px 12px rgba(194,37,79,.12); text-align: left; }
+  .card h2 { margin: 0 0 4px; font-size: 22px; }
+  .card .zone { color: #888; font-size: 14px; margin: 0 0 16px; }
+  .btn { display: block; width: 100%; margin-top: 20px; padding: 15px; border-radius: 12px; background: #C2254F; color: #fff; font-size: 17px; font-weight: bold; text-decoration: none; text-align: center; border: 0; cursor: pointer; }
+  .btn.secondary { background: #fff; color: #C2254F; border: 2px solid #C2254F; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  input { display: block; width: 100%; margin: 10px 0; padding: 13px; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; }
+  .hint { font-size: 13px; color: #888; margin-top: 16px; }
+  .err { color: #C2254F; }
+  .ok { color: #1a7a3a; }
+  .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: bold; background: #F6E3E8; color: #C2254F; }
+  .pill.active { background: #dcf5e3; color: #1a7a3a; }
+  footer { margin-top: 28px; font-size: 12px; color: #aaa; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Booking.Nails💅🏻</h1>
+  <p class="tag">Activa tu suscripción de manicurista</p>
+  <div class="card" id="card">
+    <p id="status">Cargando…</p>
+  </div>
+  <p class="hint">Usa el mismo correo y contraseña con los que entras a la app.</p>
+  <footer>Booking.Nails💅🏻 · bookingnails.com</footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  // Página de activación: el link llega por fuera de la app (WhatsApp/correo),
+  // nunca desde dentro de la app (guías de pago de Apple/Google).
+  var SUPABASE_URL = 'https://akwydwxsvrtiwfduiyoq.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFrd3lkd3hzdnJ0aXdmZHVpeW9xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDY1NjEsImV4cCI6MjExMTQyMjU2MX0.5UyE0exC-PMJWd0np2lcqzDLr-DI3F-0B4Fyt4QWyXQ';
+  var sb = window.supabase.createClient(SUPABASE_URL, ANON);
+  var card = document.getElementById('card');
+  var params = new URLSearchParams(location.search);
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function show(html) { card.innerHTML = html; }
+  function showErr(msg) { show('<p class="err">' + esc(msg) + '</p>'); }
+
+  function loginForm(msg) {
+    show((msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
+      '<h2>Entra con tu cuenta</h2>' +
+      '<input id="email" type="email" placeholder="Correo" autocomplete="email">' +
+      '<input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">' +
+      '<button class="btn" id="loginBtn">Entrar</button>');
+    document.getElementById('loginBtn').onclick = function () { doLogin(); };
+    document.getElementById('pass').onkeydown = function (e) { if (e.key === 'Enter') doLogin(); };
+  }
+
+  async function doLogin() {
+    var email = document.getElementById('email').value.trim();
+    var pass = document.getElementById('pass').value;
+    if (!email || !pass) { showErr('Escribe tu correo y tu contraseña.'); return; }
+    show('<p>Cargando…</p>');
+    var res = await sb.auth.signInWithPassword({ email: email, password: pass });
+    if (res.error) { loginForm('No pudimos entrar: ' + (res.error.message || 'revisa tu correo y contraseña.')); return; }
+    await loadStatus();
+  }
+
+  async function loadStatus() {
+    var u = await sb.auth.getUser();
+    if (!u.data || !u.data.user) { loginForm(); return; }
+    var uid = u.data.user.id;
+    var m = await sb.from('manicurists')
+      .select('business_name, subscription_status, free_until, free_indefinite')
+      .eq('id', uid).maybeSingle();
+    if (m.error || !m.data) { showErr('Esta cuenta no es de manicurista.'); return; }
+    var mani = m.data;
+    var cfg = await sb.from('app_config').select('value').eq('key', 'subscription_price_mxn').maybeSingle();
+    var price = (cfg.data && cfg.data.value != null) ? Number(cfg.data.value) : 69;
+    var status = mani.subscription_status || 'trial';
+    var trial = mani.free_indefinite ? 'gratis sin fecha límite'
+      : (mani.free_until ? ('prueba gratis hasta el ' + esc(mani.free_until)) : '');
+    var pill = status === 'active'
+      ? '<span class="pill active">Suscripción activa</span>'
+      : '<span class="pill">' + (status === 'trial' ? 'En prueba gratis' : 'Sin suscripción activa') + '</span>';
+    var html = '<h2>' + esc(mani.business_name || 'Tu local') + '</h2>' +
+      '<p>' + pill + '</p>' +
+      (trial ? '<p class="zone">' + trial + '</p>' : '') +
+      '<p>La suscripción cuesta <b>$' + price + ' al mes</b>. ' +
+      (status === 'active'
+        ? 'Tu pago está al corriente y tu perfil sigue visible para las clientas.'
+        : 'Tienes 3 meses gratis desde que te registraste; el primer cobro cae cuando termina tu prueba.') + '</p>';
+    if (status !== 'active') {
+      html += '<button class="btn" id="actBtn">Activar mi suscripción ($' + price + ' al mes)</button>' +
+        '<button class="btn secondary" id="verBtn">Ya autoricé, verificar mi suscripción</button>' +
+        '<p class="hint">Te llevamos a Mercado Pago para autorizar tu tarjeta de forma segura. El primer cobro es al terminar tu prueba gratis.</p>';
+    }
+    html += '<button class="btn secondary" id="outBtn">Cerrar sesión</button>';
+    show(html);
+    document.getElementById('outBtn').onclick = async function () { await sb.auth.signOut(); loginForm(); };
+    var actBtn = document.getElementById('actBtn');
+    if (actBtn) actBtn.onclick = function () { activate(uid); };
+    var verBtn = document.getElementById('verBtn');
+    if (verBtn) verBtn.onclick = function () { verify(uid); };
+    if (params.get('autorizada') === '1') verify(uid);
+  }
+
+  async function callFn(name) {
+    var s = await sb.auth.getSession();
+    var token = s.data && s.data.session ? s.data.session.access_token : '';
+    var r = await fetch(SUPABASE_URL + '/functions/v1/' + name, {
+      method: 'POST',
+      headers: { 'apikey': ANON, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: '{}'
+    });
+    return r;
+  }
+
+  async function activate(uid) {
+    show('<p>Abriendo Mercado Pago…</p>');
+    var r = await callFn('create-subscription');
+    var j = await r.json().catch(function () { return null; });
+    if (!r.ok || !j || !j.init_point) {
+      showErr('No pudimos crear tu suscripción. Inténtalo de nuevo en unos minutos.');
+      return;
+    }
+    window.location.href = j.init_point;
+  }
+
+  async function verify(uid) {
+    show('<p>Verificando tu suscripción…</p>');
+    var r = await callFn('sync-subscription');
+    if (!r.ok) { showErr('No pudimos verificar todavía. Inténtalo de nuevo en unos minutos.'); return; }
+    await loadStatus();
+  }
+
+  loadStatus();
+})();
+</script>
+</body>
+</html>
