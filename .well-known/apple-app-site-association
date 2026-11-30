@@ -1,0 +1,22 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["XPWATBXTQ7.com.example.bookingNails"],
+        "components": [
+          { "/": "/m/*", "comment": "Perfiles de manicuristas" }
+        ]
+      }
+    ]
+  }
+}
+
+
+
+
+
+
+
+
+
+
