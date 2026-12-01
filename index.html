@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Booking.Nails💅🏻 · Reserva tu cita de uñas</title>
+<title>Booking.nails · Reserva tu cita de uñas</title>
 <meta name="description" content="Encuentra manicuristas cerca de ti, elige servicio, fecha y turno, y paga en persona en el local.">
 <style>
   * { box-sizing: border-box; }
@@ -14,9 +14,11 @@
   .card { background: #fff; border-radius: 16px; padding: 22px 18px; box-shadow: 0 2px 12px rgba(194,37,79,.12); margin-bottom: 16px; }
   .card h2 { margin: 0 0 8px; font-size: 20px; color: #C2254F; }
   .btn { display: block; width: 100%; margin-top: 14px; padding: 15px; border-radius: 12px; background: #C2254F; color: #fff; font-size: 17px; font-weight: bold; text-decoration: none; text-align: center; border: 0; cursor: pointer; }
+  .feat { margin: 10px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.9; }
   .step { display: flex; gap: 12px; margin: 12px 0; }
   .step .n { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: #C2254F; color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; font-size: 15px; }
   .step p { margin: 2px 0 0; font-size: 15px; }
+  .map { height: 260px; border-radius: 16px; margin-bottom: 12px; }
   .m { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 4px; border-top: 1px solid #f3e2e7; }
   .m:first-of-type { border-top: 0; }
   .m .nm { font-weight: 600; font-size: 15px; }
@@ -31,19 +33,31 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Booking.Nails💅🏻</h1>
+  <h1>Booking.nails</h1>
   <p class="tag">Reserva tu cita de uñas cerca de ti</p>
 
   <div class="card">
-    <h2>Encuentra a tu manicurista ideal</h2>
-    <p style="margin:0 0 6px;font-size:15px">Ve manicuristas cerca de ti, elige el servicio, la fecha y el turno, y paga en persona en el local.</p>
-    <button class="btn" id="locBtn">Ver manicuristas cerca de mí</button>
-    <p class="muted" id="locMsg" style="margin:10px 0 0"></p>
+    <h2>Descarga la app</h2>
+    <p style="margin:0;font-size:15px">En la app puedes:</p>
+    <ul class="feat">
+      <li>Ver fotos de los trabajos de cada manicurista</li>
+      <li>Dejar y leer opiniones de otras clientas</li>
+      <li>Chatear con tu manicurista por WhatsApp</li>
+      <li>Guardar tus citas y recibir recordatorios</li>
+      <li>Ver manicuristas cerca de ti en tiempo real</li>
+    </ul>
+    <div class="badges">
+      <div class="badge">App Store<br><b>Próximamente</b></div>
+      <div class="badge">Google Play<br><b>Próximamente</b></div>
+    </div>
   </div>
 
-  <div class="card" id="listCard" style="display:none">
+  <div class="card">
     <h2>Cerca de ti</h2>
-    <div id="list"></div>
+    <div class="map" id="map"></div>
+    <div id="list"><p class="muted">Buscando manicuristas…</p></div>
+    <button class="btn" id="locBtn">Usar mi ubicación</button>
+    <p class="muted" id="locMsg" style="margin:10px 0 0"></p>
   </div>
 
   <div class="card">
@@ -54,32 +68,24 @@
   </div>
 
   <div class="card">
-    <h2>Lleva Booking.Nails en tu celular</h2>
-    <p style="margin:0;font-size:15px">Reserva más rápido, guarda tus citas y recibe recordatorios.</p>
-    <div class="badges">
-      <div class="badge">App Store<br><b>Próximamente</b></div>
-      <div class="badge">Google Play<br><b>Próximamente</b></div>
-    </div>
-  </div>
-
-  <div class="card">
     <h2>¿Eres manicurista?</h2>
     <p style="margin:0 0 6px;font-size:15px">Publica tus servicios, recibe reservas en línea y cobra tu suscripción desde la app.</p>
     <p class="muted" style="margin:0">La app para manicuristas llega pronto a las tiendas.</p>
   </div>
 
-  <footer>Booking.Nails💅🏻 · bookingnails.com<br><a href="/privacidad/">Aviso de privacidad</a> · <a href="/eliminar-cuenta/">Eliminar mi cuenta</a></footer>
+  <footer>Booking.nails · bookingnails.com<br><a href="/privacidad/">Aviso de privacidad</a> · <a href="/eliminar-cuenta/">Eliminar mi cuenta</a></footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
   var SUPABASE_URL = 'https://akwydwxsvrtiwfduiyoq.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFrd3lkd3hzdnJ0aXdmZHVpeW9xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDY1NjEsImV4cCI6MjExMTQyMjU2MX0.5UyE0exC-PMJWd0np2lcqzDLr-DI3F-0B4Fyt4QWyXQ';
+  var MAPS_KEY = 'AIzaSyDKzxcA3m-2Z7tE_ESgqk8iEbGoDy_4XPw';
   var sb = window.supabase.createClient(SUPABASE_URL, ANON);
   var listEl = document.getElementById('list');
-  var listCard = document.getElementById('listCard');
   var locMsg = document.getElementById('locMsg');
   var userPos = null;
+  var map = null, infoWin = null, markers = [], mapsFailed = false, lastItems = [];
 
   function todayStr() {
     var d = new Date();
@@ -99,9 +105,44 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
   }
 
+  function ensureMaps(cb) {
+    if (window.google && window.google.maps) { cb(); return; }
+    if (mapsFailed) return;
+    var s = document.createElement('script');
+    s.src = 'https://maps.googleapis.com/maps/api/js?key=' + MAPS_KEY + '&callback=__mapsReady';
+    s.async = true; s.defer = true;
+    s.onerror = function () { mapsFailed = true; var el = document.getElementById('map'); if (el) el.style.display = 'none'; };
+    window.__mapsReady = function () { cb(); };
+    document.head.appendChild(s);
+  }
+  function renderMap() {
+    if (!window.google || !window.google.maps) return;
+    if (!map) {
+      map = new google.maps.Map(document.getElementById('map'), { center: { lat: 19.4194, lng: -99.1647 }, zoom: 12 });
+      infoWin = new google.maps.InfoWindow();
+    }
+    markers.forEach(function (mk) { mk.setMap(null); });
+    markers = [];
+    var bounds = new google.maps.LatLngBounds();
+    var hasPins = false;
+    lastItems.forEach(function (a) {
+      if (!a.hasLoc) return;
+      hasPins = true;
+      var pos = { lat: Number(a.lat), lng: Number(a.lng) };
+      bounds.extend(pos);
+      var marker = new google.maps.Marker({ position: pos, map: map, title: a.name });
+      markers.push(marker);
+      marker.addListener('click', function () {
+        infoWin.setContent('<b>' + esc(a.name) + '</b><br>' + esc(a.zone) + '<br><a href="/m/?id=' + a.id + '">Ver perfil y reservar →</a>');
+        infoWin.open(map, marker);
+      });
+    });
+    if (userPos) { map.setCenter({ lat: userPos.lat, lng: userPos.lng }); map.setZoom(13); }
+    else if (hasPins) { map.fitBounds(bounds); }
+  }
+
   async function load() {
     listEl.innerHTML = '<p class="muted">Buscando manicuristas…</p>';
-    listCard.style.display = 'block';
     var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,subscription_status,free_until,free_indefinite,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
     if (res.error) { listEl.innerHTML = '<p class="muted">No se pudieron cargar las manicuristas. Inténtalo de nuevo.</p>'; return; }
     var today = todayStr();
@@ -122,6 +163,7 @@
         name: (r.business_name && r.business_name.trim()) ? r.business_name : ((r.profiles && r.profiles.full_name) || 'Manicurista'),
         zone: r.salon_colonia || '',
         from: from, rating: rating, reviews: rv.length, dist: dist,
+        lat: r.salon_lat, lng: r.salon_lng,
         hasLoc: r.salon_lat != null && r.salon_lng != null
       };
     });
@@ -131,6 +173,8 @@
       if (b.dist == null) return -1;
       return a.dist - b.dist;
     });
+    lastItems = items;
+    ensureMaps(renderMap);
     if (!items.length) { listEl.innerHTML = '<p class="muted">Aún no hay manicuristas por aquí.</p>'; return; }
     listEl.innerHTML = items.map(function (a) {
       var parts = [esc(a.zone)];
@@ -154,6 +198,7 @@
       load();
     }, { timeout: 10000 });
   });
+  load();
 })();
 </script>
 </body>
