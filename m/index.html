@@ -244,7 +244,7 @@
   async function loadSlotsFor(d) {
     var key = dateKey(d);
     var res = await Promise.all([
-      sb.from('blocked_slots').select('slot_time').eq('manicurist_id', id).eq('booking_date', key),
+      sb.from('blocked_slots').select('slot_time').eq('manicurist_id', id).eq('blocked_date', key),
       sb.from('bookings').select('slot_time').eq('manicurist_id', id).eq('booking_date', key).eq('status', 'confirmed')
     ]);
     var blocked = {}, taken = {};
