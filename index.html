@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Booking.nails · Reserva tu cita de uñas</title>
-<meta name="description" content="Encuentra manicuristas cerca de ti, elige servicio, fecha y turno, y paga en persona en el local.">
+<title>BookingFred · Reserva servicios cerca de ti</title>
+<meta name="description" content="Encuentra profesionales cerca de ti, elige servicio, fecha y turno, y paga en persona en el local.">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #FFF5F7; color: #222; }
@@ -33,18 +33,18 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Booking.nails</h1>
-  <p class="tag">Reserva tu cita de uñas cerca de ti</p>
+  <h1>BookingFred</h1>
+  <p class="tag">Reserva servicios cerca de ti</p>
 
   <div class="card">
     <h2>Descarga la app</h2>
     <p style="margin:0;font-size:15px">En la app puedes:</p>
     <ul class="feat">
-      <li>Ver fotos de los trabajos de cada manicurista</li>
-      <li>Dejar y leer opiniones de otras clientas</li>
-      <li>Chatear con tu manicurista por WhatsApp</li>
+      <li>Ver fotos de los trabajos de cada profesional</li>
+      <li>Dejar y leer opiniones de otros clientes</li>
+      <li>Chatear con el profesional por WhatsApp</li>
       <li>Guardar tus citas y recibir recordatorios</li>
-      <li>Ver manicuristas cerca de ti en tiempo real</li>
+      <li>Ver profesionales cerca de ti en tiempo real</li>
     </ul>
     <div class="badges">
       <div class="badge">App Store<br><b>Próximamente</b></div>
@@ -57,7 +57,7 @@
     <div class="map" id="map"></div>
     <button class="btn" id="locBtn">Usar mi ubicación</button>
     <p class="muted" id="locMsg" style="margin:10px 0 0"></p>
-    <div id="list"><p class="muted">Buscando manicuristas…</p></div>
+    <div id="list"><p class="muted">Buscando profesionales…</p></div>
   </div>
 
   <div class="card">
@@ -68,12 +68,12 @@
   </div>
 
   <div class="card">
-    <h2>¿Eres manicurista?</h2>
+    <h2>¿Ofreces servicios?</h2>
     <p style="margin:0 0 6px;font-size:15px">Publica tus servicios, recibe reservas en línea y cobra tu suscripción desde la app.</p>
-    <p class="muted" style="margin:0">La app para manicuristas llega pronto a las tiendas.</p>
+    <p class="muted" style="margin:0">La app para profesionales llega pronto a las tiendas.</p>
   </div>
 
-  <footer>Booking.nails · bookingnails.com<br><a href="/privacidad/">Aviso de privacidad</a> · <a href="/eliminar-cuenta/">Eliminar mi cuenta</a></footer>
+  <footer>BookingFred · bookingfred.com<br><a href="/privacidad/">Aviso de privacidad</a> · <a href="/eliminar-cuenta/">Eliminar mi cuenta</a></footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -142,9 +142,9 @@
   }
 
   async function load() {
-    listEl.innerHTML = '<p class="muted">Buscando manicuristas…</p>';
+    listEl.innerHTML = '<p class="muted">Buscando profesionales…</p>';
     var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,subscription_status,free_until,free_indefinite,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
-    if (res.error) { listEl.innerHTML = '<p class="muted">No se pudieron cargar las manicuristas. Inténtalo de nuevo.</p>'; return; }
+    if (res.error) { listEl.innerHTML = '<p class="muted">No se pudieron cargar los profesionales. Inténtalo de nuevo.</p>'; return; }
     var today = todayStr();
     var rows = (res.data || []).filter(function (r) {
       if (r.free_indefinite) return true;
@@ -160,7 +160,7 @@
       if (userPos && r.salon_lat != null && r.salon_lng != null) dist = haversineKm(userPos.lat, userPos.lng, r.salon_lat, r.salon_lng);
       return {
         id: r.id,
-        name: (r.business_name && r.business_name.trim()) ? r.business_name : ((r.profiles && r.profiles.full_name) || 'Manicurista'),
+        name: (r.business_name && r.business_name.trim()) ? r.business_name : ((r.profiles && r.profiles.full_name) || 'Profesional'),
         zone: r.salon_colonia || '',
         from: from, rating: rating, reviews: rv.length, dist: dist,
         lat: r.salon_lat, lng: r.salon_lng,
@@ -175,7 +175,7 @@
     });
     lastItems = items;
     ensureMaps(renderMap);
-    if (!items.length) { listEl.innerHTML = '<p class="muted">Aún no hay manicuristas por aquí.</p>'; return; }
+    if (!items.length) { listEl.innerHTML = '<p class="muted">Aún no hay profesionales por aquí.</p>'; return; }
     listEl.innerHTML = items.map(function (a) {
       var parts = [esc(a.zone)];
       if (a.dist != null) parts.push(distLabel(a.dist));
