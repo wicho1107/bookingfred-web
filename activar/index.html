@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Activa tu suscripción · Booking.Nails💅🏻</title>
+<title>Activa tu suscripción · BookingFred</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #FFF5F7; color: #222; }
@@ -27,13 +27,13 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Booking.Nails💅🏻</h1>
-  <p class="tag">Activa tu suscripción de manicurista</p>
+  <h1>BookingFred</h1>
+  <p class="tag">Activa tu suscripción</p>
   <div class="card" id="card">
     <p id="status">Cargando…</p>
   </div>
   <p class="hint">Usa el mismo correo y contraseña con los que entras a la app.</p>
-  <footer>Booking.Nails💅🏻 · bookingnails.com</footer>
+  <footer>BookingFred · bookingfred.com</footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -81,7 +81,7 @@
     var m = await sb.from('manicurists')
       .select('business_name, subscription_status, free_until, free_indefinite')
       .eq('id', uid).maybeSingle();
-    if (m.error || !m.data) { showErr('Esta cuenta no es de manicurista.'); return; }
+    if (m.error || !m.data) { showErr('Esta cuenta no es de profesional.'); return; }
     var mani = m.data;
     var cfg = await sb.from('app_config').select('value').eq('key', 'subscription_price_mxn').maybeSingle();
     var price = (cfg.data && cfg.data.value != null) ? Number(cfg.data.value) : 69;
@@ -96,7 +96,7 @@
       (trial ? '<p class="zone">' + trial + '</p>' : '') +
       '<p>La suscripción cuesta <b>$' + price + ' al mes</b>. ' +
       (status === 'active'
-        ? 'Tu pago está al corriente y tu perfil sigue visible para las clientas.'
+        ? 'Tu pago está al corriente y tu perfil sigue visible para los clientes.'
         : 'Tienes 3 meses gratis desde que te registraste; el primer cobro cae cuando termina tu prueba.') + '</p>';
     if (status !== 'active') {
       html += '<button class="btn" id="actBtn">Activar mi suscripción ($' + price + ' al mes)</button>' +
