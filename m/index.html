@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reserva tu cita · Booking.nails</title>
+<title>Reserva tu cita · BookingFred</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #FFF5F7; color: #222; }
@@ -56,13 +56,13 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Booking.nails</h1>
+  <h1>BookingFred</h1>
   <p class="tag">Reserva tu cita de uñas</p>
   <div id="mapWrap" style="display:none"><div id="salonMap" style="height:220px;border-radius:16px;margin-bottom:16px"></div></div>
   <div class="card" id="card">
     <p id="status">Cargando perfil…</p>
   </div>
-  <footer>Booking.nails · bookingnails.com</footer>
+  <footer>BookingFred · bookingfred.com</footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -439,7 +439,7 @@
     }
     h += '<a class="btn secondary" href="' + calUrl + '" target="_blank" rel="noopener">Agregar a Google Calendar</a>' +
       '<a class="btn secondary" href="bookingnails://manicurista/' + encodeURIComponent(id) + '">Abrir en la app</a>' +
-      '<p class="hint">Si todavía no tienes la app, descárgala para ver manicuristas cerca de ti en tiempo real.</p>';
+      '<p class="hint">Si todavía no tienes la app, descárgala para ver profesionales cerca de ti en tiempo real.</p>';
     show(h);
   }
 
