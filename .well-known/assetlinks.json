@@ -1,12 +1,1 @@
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "com.example.booking_nails",
-      "sha256_cert_fingerprints": [
-        "83:3F:B5:C9:80:3A:53:DD:58:74:9B:7B:C4:C4:39:86:1F:DB:7C:64:F1:BF:12:61:A7:95:35:BC:53:CE:9B:30"
-      ]
-    }
-  }
-]
+[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.bookingfred.app","sha256_cert_fingerprints":["83:3F:B5:C9:80:3A:53:DD:58:74:9B:7B:C4:C4:39:86:1F:DB:7C:64:F1:BF:12:61:A7:95:35:BC:53:CE:9B:30"]}}]
