@@ -97,7 +97,7 @@
       '<p>La suscripción cuesta <b>$' + price + ' al mes</b>. ' +
       (status === 'active'
         ? 'Tu pago está al corriente y tu perfil sigue visible para los clientes.'
-        : 'Tienes 3 meses gratis desde que te registraste; el primer cobro cae cuando termina tu prueba.') + '</p>';
+        : 'Tienes 1 mes gratis desde que te registraste (hasta 3 meses con referidos); el primer cobro cae cuando termina tu prueba.') + '</p>';
     if (status !== 'active') {
       html += '<button class="btn" id="actBtn">Activar mi suscripción ($' + price + ' al mes)</button>' +
         '<button class="btn secondary" id="verBtn">Ya autoricé, verificar mi suscripción</button>' +
@@ -126,19 +126,28 @@
 
   async function activate(uid) {
     show('<p>Abriendo Mercado Pago…</p>');
-    var r = await callFn('create-subscription');
-    var j = await r.json().catch(function () { return null; });
-    if (!r.ok || !j || !j.init_point) {
-      showErr('No pudimos crear tu suscripción. Inténtalo de nuevo en unos minutos.');
-      return;
+    try {
+      var r = await callFn('create-subscription');
+      var j = await r.json().catch(function () { return null; });
+      if (!r.ok || !j || !j.init_point) {
+        showErr('No pudimos crear tu suscripción. Inténtalo de nuevo en unos minutos.');
+        return;
+      }
+      window.location.href = j.init_point;
+    } catch (e) {
+      showErr('No pudimos conectar con Mercado Pago. Revisa tu conexión e inténtalo de nuevo.');
     }
-    window.location.href = j.init_point;
   }
 
   async function verify(uid) {
     show('<p>Verificando tu suscripción…</p>');
-    var r = await callFn('sync-subscription');
-    if (!r.ok) { showErr('No pudimos verificar todavía. Inténtalo de nuevo en unos minutos.'); return; }
+    try {
+      var r = await callFn('sync-subscription');
+      if (!r.ok) { showErr('No pudimos verificar todavía. Inténtalo de nuevo en unos minutos.'); return; }
+    } catch (e) {
+      showErr('No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.');
+      return;
+    }
     await loadStatus();
   }
 
