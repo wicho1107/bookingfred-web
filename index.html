@@ -10,10 +10,15 @@
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #FFF5F7; color: #222; }
   .wrap { max-width: 480px; margin: 0 auto; padding: 28px 20px; }
   h1 { color: #262626; font-size: 30px; margin: 0 0 4px; text-align: center; }
+  h1 a { color: inherit; text-decoration: none; }
   .tag { color: #888; font-size: 15px; margin: 0 0 20px; text-align: center; }
   .card { background: #fff; border-radius: 16px; padding: 22px 18px; box-shadow: 0 2px 12px rgba(38,38,38,.12); margin-bottom: 16px; }
   .card h2 { margin: 0 0 8px; font-size: 20px; color: #262626; }
   .btn { display: block; width: 100%; margin-top: 14px; padding: 15px; border-radius: 12px; background: #262626; color: #fff; font-size: 17px; font-weight: bold; text-decoration: none; text-align: center; border: 0; cursor: pointer; }
+  .catBtn { display: block; width: 100%; padding: 12px; border-radius: 12px; background: #fff; color: #262626; font-size: 15px; font-weight: bold; border: 2px solid #262626; cursor: pointer; text-align: left; }
+  .catList { background: #fff; border: 1px solid #f3e2e7; border-radius: 12px; padding: 8px 12px; margin-top: 8px; }
+  .catList label { display: block; font-size: 15px; padding: 7px 0; cursor: pointer; }
+  .catList input { margin: 0 8px 0 0; }
   .feat { margin: 10px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.9; }
   .step { display: flex; gap: 12px; margin: 12px 0; }
   .step .n { flex-shrink: 0; width: 28px; height: 28px; border-radius: 50%; background: #262626; color: #fff; font-weight: bold; display: flex; align-items: center; justify-content: center; font-size: 15px; }
@@ -33,7 +38,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>BookingFred</h1>
+  <h1><a href="https://bookingfred.com/">BookingFred</a></h1>
   <p class="tag">Reserva servicios cerca de ti</p>
   <a class="btn" href="/activar/" style="margin-top:0;margin-bottom:16px">Activar licencia</a>
 
@@ -48,6 +53,8 @@
   </div>
 
   <div class="card">
+    <button class="catBtn" id="catBtn" type="button">Categoría: Todas ▾</button>
+    <div class="catList" id="catList" style="display:none"></div>
     <h2>Cerca de ti</h2>
     <div class="map" id="map"></div>
     <button class="btn" id="locBtn">Usar mi ubicación</button>
@@ -57,7 +64,7 @@
 
   <div class="card">
     <h2>¿Cómo funciona?</h2>
-    <div class="step"><div class="n">1</div><p><b>Encuentra</b> a tu manicurista por zona, precio y opiniones.</p></div>
+    <div class="step"><div class="n">1</div><p><b>Encuentra</b> a tu profesional por zona, precio y opiniones.</p></div>
     <div class="step"><div class="n">2</div><p><b>Elige</b> el servicio, la fecha y el turno disponible.</p></div>
     <div class="step"><div class="n">3</div><p><b>Confirma</b> con tu nombre y WhatsApp, y paga en persona en el local.</p></div>
   </div>
@@ -81,6 +88,9 @@
   var locMsg = document.getElementById('locMsg');
   var userPos = null;
   var map = null, infoWin = null, markers = [], mapsFailed = false, lastItems = [];
+  var CATEGORIES = ['Manicurista', 'Lashista', 'Estética', 'Salón Spa', 'Dentista', 'Nutriólogo(a)', 'Tatuaje', 'Asesoría', 'Psicología', 'Medicina', 'Belleza'];
+  var selectedCats = [];
+  var allItems = [];
 
   function todayStr() {
     var d = new Date();
@@ -138,7 +148,11 @@
 
   async function load() {
     listEl.innerHTML = '<p class="muted">Buscando profesionales…</p>';
-    var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,subscription_status,free_until,free_indefinite,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
+    var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,subscription_status,free_until,free_indefinite,categories,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
+    if (res.error && /categories/i.test(res.error.message || '')) {
+      // La columna categories aún no existe: reintentar sin ella y tratarla como vacía.
+      res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,subscription_status,free_until,free_indefinite,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
+    }
     if (res.error) { listEl.innerHTML = '<p class="muted">No se pudieron cargar los profesionales. Inténtalo de nuevo.</p>'; return; }
     var rows = (res.data || []).filter(function (r) {
       if (r.free_indefinite) return true;
@@ -153,6 +167,7 @@
       if (userPos && r.salon_lat != null && r.salon_lng != null) dist = haversineKm(userPos.lat, userPos.lng, r.salon_lat, r.salon_lng);
       return {
         id: r.id,
+        cats: Array.isArray(r.categories) ? r.categories : [],
         name: (r.business_name && r.business_name.trim()) ? r.business_name : ((r.profiles && r.profiles.full_name) || 'Profesional'),
         zone: r.salon_colonia || '',
         from: from, rating: rating, reviews: rv.length, dist: dist,
@@ -166,10 +181,13 @@
       if (b.dist == null) return -1;
       return a.dist - b.dist;
     });
-    lastItems = items;
-    ensureMaps(renderMap);
-    if (!items.length) { listEl.innerHTML = '<p class="muted">Aún no hay profesionales por aquí.</p>'; return; }
-    listEl.innerHTML = items.map(function (a) {
+    allItems = items;
+    applyCatFilter();
+  }
+
+  function renderList() {
+    if (!lastItems.length) { listEl.innerHTML = '<p class="muted">Aún no hay profesionales por aquí.</p>'; return; }
+    listEl.innerHTML = lastItems.map(function (a) {
       var parts = [esc(a.zone)];
       if (a.dist != null) parts.push(distLabel(a.dist));
       else if (!a.hasLoc) parts.push('ubicación por definir');
@@ -179,15 +197,47 @@
     }).join('');
   }
 
+  function visibleItems() {
+    if (!selectedCats.length) return allItems;
+    return allItems.filter(function (a) {
+      var cats = a.cats || [];
+      return selectedCats.some(function (c) { return cats.indexOf(c) !== -1; });
+    });
+  }
+  function applyCatFilter() {
+    lastItems = visibleItems();
+    renderList();
+    ensureMaps(renderMap);
+  }
+
+  var catBtn = document.getElementById('catBtn');
+  var catListEl = document.getElementById('catList');
+  catListEl.innerHTML = CATEGORIES.map(function (c) {
+    return '<label><input type="checkbox" value="' + esc(c) + '"> ' + esc(c) + '</label>';
+  }).join('');
+  function catBtnLabel() {
+    catBtn.textContent = selectedCats.length ? 'Categoría: ' + selectedCats.join(', ') + ' ▾' : 'Categoría: Todas ▾';
+  }
+  catBtn.addEventListener('click', function () {
+    catListEl.style.display = catListEl.style.display === 'none' ? 'block' : 'none';
+  });
+  Array.prototype.forEach.call(catListEl.querySelectorAll('input'), function (cb) {
+    cb.addEventListener('change', function () {
+      selectedCats = Array.prototype.filter.call(catListEl.querySelectorAll('input'), function (i) { return i.checked; }).map(function (i) { return i.value; });
+      catBtnLabel();
+      applyCatFilter();
+    });
+  });
+
   document.getElementById('locBtn').addEventListener('click', function () {
-    if (!navigator.geolocation) { locMsg.textContent = 'Tu navegador no permite usar la ubicación. Te mostramos todas las manicuristas.'; load(); return; }
+    if (!navigator.geolocation) { locMsg.textContent = 'Tu navegador no permite usar la ubicación. Te mostramos todas las profesionales.'; load(); return; }
     locMsg.textContent = 'Pidiendo tu ubicación…';
     navigator.geolocation.getCurrentPosition(function (pos) {
       userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       locMsg.textContent = '';
       load();
     }, function () {
-      locMsg.textContent = 'Sin tu ubicación te mostramos todas las manicuristas.';
+      locMsg.textContent = 'Sin tu ubicación te mostramos todas las profesionales.';
       load();
     }, { timeout: 10000 });
   });
