@@ -35,17 +35,10 @@
 <div class="wrap">
   <h1>BookingFred</h1>
   <p class="tag">Reserva servicios cerca de ti</p>
+  <a class="btn" href="/activar/" style="margin-top:0;margin-bottom:16px">Activar licencia</a>
 
   <div class="card">
     <h2>Descarga la app</h2>
-    <p style="margin:0;font-size:15px">En la app puedes:</p>
-    <ul class="feat">
-      <li>Ver fotos de los trabajos de cada profesional</li>
-      <li>Dejar y leer opiniones de otros clientes</li>
-      <li>Chatear con el profesional por WhatsApp</li>
-      <li>Guardar tus citas y recibir recordatorios</li>
-      <li>Ver profesionales cerca de ti en tiempo real</li>
-    </ul>
     <div class="badges">
       <div class="badge">App Store<br><b>Próximamente</b></div>
       <div class="badge">Google Play<br><b>Próximamente</b></div>
@@ -145,11 +138,9 @@
     listEl.innerHTML = '<p class="muted">Buscando profesionales…</p>';
     var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,subscription_status,free_until,free_indefinite,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
     if (res.error) { listEl.innerHTML = '<p class="muted">No se pudieron cargar los profesionales. Inténtalo de nuevo.</p>'; return; }
-    var today = todayStr();
     var rows = (res.data || []).filter(function (r) {
       if (r.free_indefinite) return true;
-      if (r.subscription_status !== 'trial') return true;
-      return r.free_until && r.free_until >= today;
+      return r.subscription_status === 'active';
     });
     var items = rows.map(function (r) {
       var svcs = (r.services || []).filter(function (s) { return s.is_active && !s.is_extra && !s.is_deleted; });
