@@ -498,9 +498,8 @@
       return;
     }
     var status = mani.subscription_status || 'trial';
-    var trialExpired = !mani.free_indefinite && mani.free_until && mani.free_until < todayKey;
-    if (status === 'inactive' || status === 'cancelled' || (status !== 'active' && trialExpired)) {
-      show('<h2>' + esc(maniName()) + '</h2><p>Esta manicurista no está recibiendo reservas por ahora. Escríbele por WhatsApp para agendar tu cita.</p>');
+    if (!mani.free_indefinite && status !== 'active') {
+      show('<h2>' + esc(maniName()) + '</h2><p>Esta profesional aún no tiene su suscripción activa y no está recibiendo reservas por ahora.</p>');
       return;
     }
     services = svcRes.data || [];
