@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reserva tu cita · BookingFred</title>
+<title>Reserva tu servicio · BookingFred</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #FFF5F7; color: #222; }
   .wrap { max-width: 480px; margin: 0 auto; padding: 28px 20px; }
   h1 { color: #262626; font-size: 28px; margin: 0 0 4px; text-align: center; }
+  h1 a { color: inherit; text-decoration: none; }
   .tag { color: #888; font-size: 14px; margin: 0 0 20px; text-align: center; }
   .card { background: #fff; border-radius: 16px; padding: 22px 18px; box-shadow: 0 2px 12px rgba(38,38,38,.12); text-align: left; }
   .card h2 { margin: 0 0 4px; font-size: 22px; }
@@ -56,8 +57,8 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>BookingFred</h1>
-  <p class="tag">Reserva tu cita de uñas</p>
+  <h1><a href="https://bookingfred.com/">BookingFred</a></h1>
+  <p class="tag">Reserva tu servicio</p>
   <div id="mapWrap" style="display:none"><div id="salonMap" style="height:220px;border-radius:16px;margin-bottom:16px"></div></div>
   <div class="card" id="card">
     <p id="status">Cargando perfil…</p>
@@ -179,23 +180,30 @@
     return names;
   }
 
+  function isLibreService(s) {
+    var n = (s.name || '').toLowerCase();
+    return n.indexOf('libre') !== -1 || n.indexOf('diseño') !== -1;
+  }
+
   // ---------- Paso 1: servicio ----------
   function renderStep1() {
     var base = services.filter(function (s) { return s.is_extra !== true && s.is_active !== false && s.is_deleted !== true; });
     var extras = services.filter(function (s) { return s.is_extra === true && s.is_active !== false && s.is_deleted !== true; });
-    var libre = { id: '__libre__', name: 'Diseño libre', price: 0, duration_minutes: null, is_libre: true };
-    if (!selService) selService = libre;
+    if (!selService) {
+      var libreRow = base.filter(isLibreService)[0];
+      selService = libreRow || base[0] || null;
+    }
     var h = headerHtml() + stepsHtml(1);
     h += '<h3>Elige tu servicio</h3>';
-    var all = [libre].concat(base);
+    var all = base;
     all.forEach(function (s) {
       var sel = selService && selService.id === s.id;
       h += '<button class="opt' + (sel ? ' sel' : '') + '" data-svc="' + esc(s.id) + '">' +
         '<span><span class="nm">' + esc(s.name) + '</span>' +
-        (s.is_libre
+        (isLibreService(s)
           ? '<span class="sub">Tú eliges el diseño · costo en persona</span>'
           : '<span class="sub">Duración estimada: ' + (s.duration_minutes ? s.duration_minutes + ' min' : '—') + '</span>') +
-        '</span><span><b>' + (s.is_libre ? '$0' : money(s.price)) + '</b> <span class="tick">' + (sel ? '✓' : '') + '</span></span></button>';
+        '</span><span><b>' + money(s.price) + '</b> <span class="tick">' + (sel ? '✓' : '') + '</span></span></button>';
     });
     if (extras.length) {
       h += '<h3>Extras (opcional)</h3>';
@@ -214,7 +222,7 @@
     Array.prototype.forEach.call(card.querySelectorAll('[data-svc]'), function (el) {
       el.onclick = function () {
         var sid = el.getAttribute('data-svc');
-        selService = (sid === '__libre__') ? libre : services.filter(function (s) { return s.id === sid; })[0];
+        selService = services.filter(function (s) { return s.id === sid; })[0];
         renderStep1();
       };
     });
@@ -338,7 +346,7 @@
       '<input id="gname" type="text" placeholder="Nombre y apellido" autocomplete="name" value="' + esc(guestName) + '">' +
       '<label for="gphone">WhatsApp (10 dígitos)</label>' +
       '<input id="gphone" type="tel" inputmode="numeric" placeholder="Ej. 2321234567" autocomplete="tel" value="' + esc(guestPhone) + '">' +
-      '<p class="hint">La manicurista te escribirá por WhatsApp para confirmar los detalles.</p>' +
+      '<p class="hint">La profesional te escribirá por WhatsApp para confirmar los detalles.</p>' +
       '<button class="linkbtn" id="back2">← Cambiar fecha o turno</button>' +
       '<button class="btn" id="confirmBtn">Confirmar reserva</button>';
     show(h);
@@ -418,7 +426,7 @@
       return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
     }
     var calUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
-      '&text=' + encodeURIComponent('Cita de uñas · ' + maniName()) +
+      '&text=' + encodeURIComponent('Reserva · ' + maniName()) +
       '&dates=' + gcal(start) + '/' + gcal(end) +
       '&details=' + encodeURIComponent(svcLine + ' · Total estimado: ' + money(totalPrice()) + ' (se paga en persona en el local). ' + (addr ? 'Dirección: ' + addr + '.' : '')) +
       '&ctz=America/Mexico_City';
@@ -468,7 +476,7 @@
   // ---------- Carga inicial ----------
   async function init() {
     if (!id) {
-      showErr('Este link no es válido. Pídele a tu manicurista que te comparta su perfil de nuevo.');
+      showErr('Este link no es válido. Pídele a tu profesional que te comparta su perfil de nuevo.');
       return;
     }
     var today = new Date();
@@ -489,12 +497,12 @@
       return;
     }
     if (mRes.error || !mRes.data) {
-      showErr('No encontramos ese perfil. Pídele a tu manicurista que te comparta su link de nuevo.');
+      showErr('No encontramos ese perfil. Pídele a tu profesional que te comparta su link de nuevo.');
       return;
     }
     mani = mRes.data;
     if (mani.salon_visible === false) {
-      show('<h2>' + esc(maniName()) + '</h2><p>Este perfil no está visible por ahora. Pídele a tu manicurista que te comparta su link de nuevo cuando esté disponible.</p>');
+      show('<h2>' + esc(maniName()) + '</h2><p>Este perfil no está visible por ahora. Pídele a tu profesional que te comparta su link de nuevo cuando esté disponible.</p>');
       return;
     }
     var status = mani.subscription_status || 'trial';
