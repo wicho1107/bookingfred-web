@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cancelar suscripción · BookingFred</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #FFF5F7; color: #222; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 32px 20px; text-align: center; }
+  h1 { color: #262626; font-size: 28px; margin: 0 0 4px; }
+  .tag { color: #888; font-size: 14px; margin: 0 0 24px; }
+  .card { background: #fff; border-radius: 16px; padding: 24px 20px; box-shadow: 0 2px 12px rgba(38,38,38,.12); text-align: left; }
+  .card h2 { margin: 0 0 4px; font-size: 22px; }
+  .card .zone { color: #888; font-size: 14px; margin: 0 0 16px; }
+  .card p { font-size: 15px; line-height: 1.55; margin: 0 0 10px; }
+  .btn { display: block; width: 100%; margin-top: 20px; padding: 15px; border-radius: 12px; background: #262626; color: #fff; font-size: 17px; font-weight: bold; text-decoration: none; text-align: center; border: 0; cursor: pointer; }
+  .btn.secondary { background: #fff; color: #262626; border: 2px solid #262626; }
+  .btn.danger { background: #b3261e; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  input { display: block; width: 100%; margin: 10px 0; padding: 13px; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; }
+  .hint { font-size: 13px; color: #888; margin-top: 16px; }
+  .err { color: #262626; }
+  .ok { color: #1a7a3a; }
+  .pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: bold; background: #F2F2F2; color: #262626; }
+  .pill.active { background: #dcf5e3; color: #1a7a3a; }
+  footer { margin-top: 28px; font-size: 12px; color: #aaa; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BookingFred</h1>
+  <p class="tag">Cancelar suscripción</p>
+  <div class="card" id="card">
+    <p id="status">Cargando…</p>
+  </div>
+  <p class="hint">Usa el mismo correo y contraseña con los que entras a la app.</p>
+  <footer>BookingFred · bookingfred.com</footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  // Cancelación de la suscripción de Mercado Pago (la que se activa por la web).
+  // La cancelación va por la Edge Function cancel-subscription, nunca con
+  // escritura directa a la base de datos. Las suscripciones de Apple o de
+  // Google Play NO se cancelan aquí: se gestionan en su tienda.
+  var SUPABASE_URL = 'https://akwydwxsvrtiwfduiyoq.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFrd3lkd3hzdnJ0aXdmZHVpeW9xIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4NDY1NjEsImV4cCI6MjExMTQyMjU2MX0.5UyE0exC-PMJWd0np2lcqzDLr-DI3F-0B4Fyt4QWyXQ';
+  var sb = window.supabase.createClient(SUPABASE_URL, ANON);
+  var card = document.getElementById('card');
+  var mani = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function show(html) { card.innerHTML = html; }
+  function showErr(msg) { show('<p class="err">' + esc(msg) + '</p>'); }
+
+  function loginForm(msg) {
+    show((msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
+      '<h2>Entra con tu cuenta</h2>' +
+      '<input id="email" type="email" placeholder="Correo" autocomplete="email">' +
+      '<input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">' +
+      '<button class="btn" id="loginBtn">Entrar</button>');
+    document.getElementById('loginBtn').onclick = function () { doLogin(); };
+    document.getElementById('pass').onkeydown = function (e) { if (e.key === 'Enter') doLogin(); };
+  }
+
+  async function doLogin() {
+    var email = document.getElementById('email').value.trim();
+    var pass = document.getElementById('pass').value;
+    if (!email || !pass) { showErr('Escribe tu correo y tu contraseña.'); return; }
+    show('<p>Cargando…</p>');
+    var res = await sb.auth.signInWithPassword({ email: email, password: pass });
+    if (res.error) { loginForm('No pudimos entrar: ' + (res.error.message || 'revisa tu correo y contraseña.')); return; }
+    await loadStatus();
+  }
+
+  function signOutBtn() {
+    return '<button class="btn secondary" id="outBtn">Cerrar sesión</button>';
+  }
+  function bindSignOut() {
+    var b = document.getElementById('outBtn');
+    if (b) b.onclick = async function () { await sb.auth.signOut(); loginForm(); };
+  }
+
+  async function loadStatus() {
+    var u = await sb.auth.getUser();
+    if (!u.data || !u.data.user) { loginForm(); return; }
+    var uid = u.data.user.id;
+    var m = await sb.from('manicurists')
+      .select('business_name, subscription_status, free_until, free_indefinite')
+      .eq('id', uid).maybeSingle();
+    if (m.error || !m.data) { showErr('Esta cuenta no es de profesional.'); return; }
+    mani = m.data;
+    // La suscripción activa vigente (misma búsqueda que hace cancel-subscription
+    // en el servidor): la más reciente autorizada o pendiente. Se lee solo el
+    // canal (provider) para saber dónde se cancela; nunca se toca la fila.
+    var s = await sb.from('subscriptions')
+      .select('provider, status, created_at')
+      .eq('manicurist_id', uid).in('status', ['authorized', 'pending'])
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (s.error) { showErr('No pudimos cargar tu suscripción. Inténtalo de nuevo en unos minutos.'); return; }
+    renderStatus(s.data);
+  }
+
+  function renderStatus(sub) {
+    var status = mani.subscription_status || 'trial';
+    var trial = mani.free_indefinite ? 'gratis sin fecha límite'
+      : (mani.free_until ? ('prueba gratis hasta el ' + esc(mani.free_until)) : '');
+    var head = '<h2>' + esc(mani.business_name || 'Tu local') + '</h2>';
+    var html = head;
+
+    if (!sub) {
+      html += '<p>No tienes una suscripción de Mercado Pago activa para cancelar.</p>';
+      if (mani.free_indefinite) {
+        html += '<p class="zone">Tu acceso es gratis sin fecha límite.</p>';
+      } else if (status === 'trial') {
+        html += '<p class="zone">Estás en tu ' + trial + '. Todavía no se te cobra nada.</p>';
+      } else if (status === 'active') {
+        html += '<p class="zone">Tu perfil marca suscripción activa pero no encontramos su detalle. Si la activaste por Mercado Pago, escríbenos a luis_mj94@hotmail.com.</p>';
+      } else {
+        html += '<p class="zone">Tu suscripción no está activa. Si quieres volver a activar, puedes hacerlo en la página de activación.</p>' +
+          '<a class="btn" href="/activar/">Activar mi suscripción</a>';
+      }
+      html += signOutBtn();
+      show(html);
+      bindSignOut();
+      return;
+    }
+
+    if (sub.provider === 'mercadopago') {
+      html += '<p><span class="pill active">Suscripción activa · Mercado Pago</span></p>' +
+        '<p>Al cancelarla ya no se te cobrará nada más. Tu perfil dejará de ser visible para las clientas hasta que vuelvas a activar.' +
+        (mani.free_until ? ' Conservas tu prueba gratis hasta el ' + esc(mani.free_until) + '.' : '') + '</p>' +
+        '<button class="btn danger" id="cancelBtn">Cancelar suscripción</button>' +
+        signOutBtn();
+      show(html);
+      document.getElementById('cancelBtn').onclick = function () { confirmCancel(); };
+      bindSignOut();
+      return;
+    }
+
+    if (sub.provider === 'apple') {
+      html += '<p><span class="pill active">Suscripción activa · Apple</span></p>' +
+        '<p>Tu suscripción es de Apple y se cancela en tu iPhone: ve a <b>Ajustes → tu nombre → Suscripciones → BookingFred</b> y toca Cancelar. Aquí solo se cancelan las suscripciones de Mercado Pago.</p>' +
+        signOutBtn();
+      show(html);
+      bindSignOut();
+      return;
+    }
+
+    if (sub.provider === 'google_play') {
+      html += '<p><span class="pill active">Suscripción activa · Google Play</span></p>' +
+        '<p>Tu suscripción es de Google Play y se cancela en tu teléfono Android: abre <b>Play Store → tu foto → Pagos y suscripciones → Suscripciones → BookingFred</b> y toca Cancelar. Aquí solo se cancelan las suscripciones de Mercado Pago.</p>' +
+        signOutBtn();
+      show(html);
+      bindSignOut();
+      return;
+    }
+
+    html += '<p>Tu suscripción activa no es de Mercado Pago, así que se gestiona en su tienda. Aquí solo se cancelan las suscripciones de Mercado Pago.</p>' +
+      signOutBtn();
+    show(html);
+    bindSignOut();
+  }
+
+  function confirmCancel() {
+    var html = '<h2>¿Seguro que quieres cancelar?</h2>' +
+      '<p>Ya no se te cobrará nada más por Mercado Pago y <b>tu perfil dejará de ser visible</b> para las clientas hasta que vuelvas a activar.' +
+      (mani.free_until ? ' Conservas tu prueba gratis hasta el ' + esc(mani.free_until) + '.' : '') + '</p>' +
+      '<button class="btn danger" id="yesBtn">Sí, cancelar mi suscripción</button>' +
+      '<button class="btn secondary" id="noBtn">Volver</button>';
+    show(html);
+    document.getElementById('yesBtn').onclick = function () { doCancel(); };
+    document.getElementById('noBtn').onclick = function () { loadStatus(); };
+  }
+
+  async function doCancel() {
+    show('<p>Cancelando tu suscripción…</p>');
+    try {
+      var s = await sb.auth.getSession();
+      var token = s.data && s.data.session ? s.data.session.access_token : '';
+      var r = await fetch(SUPABASE_URL + '/functions/v1/cancel-subscription', {
+        method: 'POST',
+        headers: { 'apikey': ANON, 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      if (r.status === 401) { loginForm('Tu sesión caducó. Entra de nuevo.'); return; }
+      if (r.status === 400) {
+        var t400 = await r.text().catch(function () { return ''; });
+        showErr(t400 || 'No tienes una suscripción activa para cancelar.');
+        return;
+      }
+      if (r.status === 502) {
+        showErr('Mercado Pago no aceptó la cancelación. Inténtalo de nuevo en unos minutos.');
+        return;
+      }
+      if (!r.ok) {
+        showErr('No pudimos cancelar tu suscripción. Inténtalo de nuevo en unos minutos.');
+        return;
+      }
+      var j = await r.json().catch(function () { return null; });
+      var trialNote = (j && j.subscription_status === 'trial' && mani.free_until)
+        ? ' Conservas tu prueba gratis hasta el ' + esc(mani.free_until) + '.'
+        : '';
+      show('<h2 class="ok">Suscripción cancelada</h2>' +
+        '<p>Tu suscripción de Mercado Pago quedó cancelada y <b>ya no se te cobrará</b>. Tu perfil dejará de ser visible para las clientas hasta que vuelvas a activar.' + trialNote + '</p>' +
+        '<a class="btn" href="/activar/">Volver a activar mi suscripción</a>' +
+        '<button class="btn secondary" id="backBtn">Ver mi estado</button>');
+      document.getElementById('backBtn').onclick = function () { loadStatus(); };
+    } catch (e) {
+      showErr('No pudimos conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.');
+    }
+  }
+
+  loadStatus();
+})();
+</script>
+</body>
+</html>
