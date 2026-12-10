@@ -16,6 +16,11 @@
   .btn { display: block; width: 100%; margin-top: 20px; padding: 15px; border-radius: 12px; background: #262626; color: #fff; font-size: 17px; font-weight: bold; text-decoration: none; text-align: center; border: 0; cursor: pointer; }
   .btn.secondary { background: #fff; color: #262626; border: 2px solid #262626; }
   .btn:disabled { opacity: .5; cursor: default; }
+  .oauth-sep { display: flex; align-items: center; gap: 12px; color: #888; font-size: 13px; margin: 18px 0 4px; }
+  .oauth-sep::before, .oauth-sep::after { content: ''; flex: 1; height: 1px; background: #eee; }
+  .btn.oauth { background: #fff; color: #262626; border: 1.5px solid #ddd; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; }
+  .btn.oauth:active { background: #f5f5f5; }
+  .btn.oauth .mark { display: inline-flex; line-height: 0; }
   input { display: block; width: 100%; margin: 10px 0; padding: 13px; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; }
   .hint { font-size: 13px; color: #888; margin-top: 16px; }
   .err { color: #262626; }
@@ -32,7 +37,7 @@
   <div class="card" id="card">
     <p id="status">Cargando…</p>
   </div>
-  <p class="hint">Usa el mismo correo y contraseña con los que entras a la app.</p>
+  <p class="hint">Si te registraste con Google o Apple en la app, entra con ese mismo botón. Si usas correo y contraseña, usa los mismos.</p>
   <p class="hint">¿Ya tienes suscripción de Mercado Pago y quieres cancelarla? <a href="/cancelar/">Cancélala aquí</a>.</p>
   <footer>BookingFred · bookingfred.com</footer>
 </div>
@@ -46,6 +51,9 @@
   var sb = window.supabase.createClient(SUPABASE_URL, ANON);
   var card = document.getElementById('card');
   var params = new URLSearchParams(location.search);
+  // Logos de Google y Apple para los botones OAuth (SVG en línea, sin emojis).
+  var GOOGLE_SVG = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.5 6.1 29.5 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
+  var APPLE_SVG = '<svg width="18" height="18" viewBox="0 0 384 512" fill="currentColor" aria-hidden="true"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.7-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg>';
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -58,11 +66,32 @@
   function loginForm(msg) {
     show((msg ? '<p class="err">' + esc(msg) + '</p>' : '') +
       '<h2>Entra con tu cuenta</h2>' +
+      '<button class="btn oauth" id="googleBtn"><span class="mark">' + GOOGLE_SVG + '</span>Continuar con Google</button>' +
+      '<button class="btn oauth" id="appleBtn"><span class="mark">' + APPLE_SVG + '</span>Continuar con Apple</button>' +
+      '<div class="oauth-sep">o con correo y contraseña</div>' +
       '<input id="email" type="email" placeholder="Correo" autocomplete="email">' +
       '<input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">' +
       '<button class="btn" id="loginBtn">Entrar</button>');
+    document.getElementById('googleBtn').onclick = function () { doOAuth('google'); };
+    document.getElementById('appleBtn').onclick = function () { doOAuth('apple'); };
     document.getElementById('loginBtn').onclick = function () { doLogin(); };
     document.getElementById('pass').onkeydown = function (e) { if (e.key === 'Enter') doLogin(); };
+  }
+
+  // Inicio con Google o Apple. Vuelve a esta misma página (redirectTo) para
+  // seguir el flujo de activación que ya existe; el usuario no necesita
+  // contraseña porque su cuenta ya existe en Supabase (se creó en la app).
+  async function doOAuth(provider) {
+    var name = provider === 'google' ? 'Google' : 'Apple';
+    show('<p>Abriendo ' + name + '…</p>');
+    var res = await sb.auth.signInWithOAuth({
+      provider: provider,
+      options: { redirectTo: location.origin + location.pathname }
+    });
+    if (res.error) {
+      loginForm('No pudimos abrir ' + name + ': ' + (res.error.message || 'inténtalo de nuevo.'));
+    }
+    // Sin error, el navegador sale hacia Google/Apple y regresa a esta página.
   }
 
   async function doLogin() {
@@ -76,9 +105,22 @@
   }
 
   async function loadStatus() {
-    var u = await sb.auth.getUser();
-    if (!u.data || !u.data.user) { loginForm(); return; }
-    var uid = u.data.user.id;
+    // getSession() espera a que el cliente procese el regreso del OAuth
+    // (intercambia el ?code=... por la sesión) antes de decidir si hay usuario.
+    var s = await sb.auth.getSession();
+    var user = (s.data && s.data.session) ? s.data.session.user : null;
+    if (!user) {
+      var u = await sb.auth.getUser();
+      user = (u.data && u.data.user) ? u.data.user : null;
+    }
+    if (!user) { loginForm(); return; }
+    var uid = user.id;
+    // Limpia el ?code= del regreso de OAuth para dejar la URL limpia.
+    if (params.has('code')) {
+      params.delete('code');
+      var q = params.toString();
+      history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
+    }
     var m = await sb.from('manicurists')
       .select('business_name, subscription_status, free_until, free_indefinite')
       .eq('id', uid).maybeSingle();
@@ -151,6 +193,12 @@
     }
     await loadStatus();
   }
+
+  // Si la sesión llega un momento después del regreso de OAuth, vuelve a
+  // cargar el estado para no dejar el formulario de login en pantalla.
+  sb.auth.onAuthStateChange(function (event) {
+    if (event === 'SIGNED_IN') loadStatus();
+  });
 
   loadStatus();
 })();
