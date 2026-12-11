@@ -151,13 +151,16 @@
 
   async function load() {
     listEl.innerHTML = '<p class="muted">Buscando profesionales…</p>';
-    var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,subscription_status,free_until,free_indefinite,categories,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
+    var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,salon_visible,subscription_status,free_until,free_indefinite,categories,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
     if (res.error && /categories/i.test(res.error.message || '')) {
       // La columna categories aún no existe: reintentar sin ella y tratarla como vacía.
-      res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,subscription_status,free_until,free_indefinite,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
+      res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,salon_visible,subscription_status,free_until,free_indefinite,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
     }
     if (res.error) { listEl.innerHTML = '<p class="muted">No se pudieron cargar los profesionales. Inténtalo de nuevo.</p>'; return; }
+    // Visibilidad pública: suscripción activa o gratis sin límite, Y el
+    // interruptor "Mostrar mi local en el mapa" encendido (salon_visible).
     var rows = (res.data || []).filter(function (r) {
+      if (r.salon_visible === false) return false;
       if (r.free_indefinite) return true;
       return r.subscription_status === 'active';
     });
