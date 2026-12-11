@@ -35,6 +35,9 @@
   .linkbtn { display: block; background: none; border: 0; color: #262626; font-size: 14px; margin: 12px auto 0; cursor: pointer; text-decoration: underline; padding: 6px; }
   input { display: block; width: 100%; margin: 10px 0; padding: 13px; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; }
   input.bad { border-color: #262626; }
+  .phonerow { display: flex; gap: 8px; margin: 10px 0; }
+  .phonerow select { flex: 0 0 44%; min-width: 0; padding: 13px 8px; border: 1px solid #ddd; border-radius: 12px; font-size: 16px; background: #fff; color: #222; }
+  .phonerow input { flex: 1; min-width: 0; margin: 0; }
   label { font-size: 14px; font-weight: 600; color: #555; }
   .dates { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; -webkit-overflow-scrolling: touch; }
   .date { flex: 0 0 auto; min-width: 56px; padding: 10px 6px; border-radius: 12px; border: 1px solid #eee; background: #fff; text-align: center; cursor: pointer; }
@@ -77,13 +80,45 @@
 
   var mani = null, services = [], fixedSlots = [], exceptions = [], reviewsAvg = null, reviewsCount = 0;
   var selService = null, selExtras = {}, selDate = null, selSlot = null;
-  var guestName = '', guestPhone = '';
+  var guestName = '', guestPhone = '', guestCountry = 0;
   var dateList = [];
 
   var WD = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
   var MO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var MO_FULL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
+  // Países del selector de WhatsApp: nombre, código, dígitos locales (mín, máx).
+  // México por defecto. Formato guardado igual que la app: México 10 dígitos
+  // locales; otro país +código+local (Argentina +549+10, Ecuador sin el 0).
+  var COUNTRIES = [
+    ['México', '52', 10, 10], ['Estados Unidos', '1', 10, 10], ['Canadá', '1', 10, 10],
+    ['España', '34', 9, 9], ['Colombia', '57', 10, 10], ['Argentina', '54', 10, 10],
+    ['Chile', '56', 9, 9], ['Perú', '51', 9, 9], ['Venezuela', '58', 10, 10],
+    ['Ecuador', '593', 9, 9], ['Guatemala', '502', 8, 8], ['El Salvador', '503', 8, 8],
+    ['Honduras', '504', 8, 8], ['Nicaragua', '505', 8, 8], ['Costa Rica', '506', 8, 8],
+    ['Panamá', '507', 8, 8], ['Rep. Dominicana', '1', 10, 10], ['Puerto Rico', '1', 10, 10],
+    ['Bolivia', '591', 8, 8], ['Paraguay', '595', 9, 9], ['Uruguay', '598', 9, 9],
+    ['Cuba', '53', 8, 8], ['Brasil', '55', 10, 11]
+  ];
+  function country() { return COUNTRIES[guestCountry] || COUNTRIES[0]; }
+  function digitsText(c) {
+    return c[2] === c[3] ? c[2] + ' dígitos' : c[2] + ' u ' + c[3] + ' dígitos';
+  }
+  // Acepta pegar el número completo con código; devuelve el local o '' si no cuadra.
+  function localPhone(raw, c) {
+    var d = (raw || '').replace(/\D/g, '');
+    var code = c[1];
+    if (c[0] === 'México' && d.length === 13 && d.indexOf('521') === 0) d = d.slice(3);
+    else if (c[0] === 'Argentina' && d.length === 13 && d.indexOf('549') === 0) d = d.slice(3);
+    else if (d.length > c[3] && d.indexOf(code) === 0) d = d.slice(code.length);
+    if (c[0] === 'Ecuador' && d.length === 10 && d.charAt(0) === '0') d = d.slice(1);
+    return (d.length >= c[2] && d.length <= c[3]) ? d : '';
+  }
+  function canonicalPhone(local, c) {
+    if (c[0] === 'México') return local;
+    if (c[0] === 'Argentina') return '+549' + local;
+    return '+' + c[1] + local;
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -342,14 +377,28 @@
       '<p class="sum">' + esc(selService ? selService.name : '') + ' · ' + esc(prettyDate(selDate)) + ' · <b>' + esc(selSlot || '') + '</b><br>' +
       'Total estimado: <b>' + money(totalPrice()) + '</b> (se paga en persona)</p>';
     if (errMsg) h += '<p class="err">' + esc(errMsg) + '</p>';
+    var c = country();
+    var opts = COUNTRIES.map(function (x, i) {
+      return '<option value="' + i + '"' + (i === guestCountry ? ' selected' : '') + '>' +
+        esc(x[0]) + ' +' + x[1] + '</option>';
+    }).join('');
     h += '<label for="gname">Tu nombre</label>' +
       '<input id="gname" type="text" placeholder="Nombre y apellido" autocomplete="name" value="' + esc(guestName) + '">' +
-      '<label for="gphone">WhatsApp (10 dígitos)</label>' +
-      '<input id="gphone" type="tel" inputmode="numeric" placeholder="Ej. 2321234567" autocomplete="tel" value="' + esc(guestPhone) + '">' +
+      '<label for="gcountry">País</label>' +
+      '<label for="gphone" id="gphoneLabel" style="float:right">WhatsApp (' + digitsText(c) + ')</label>' +
+      '<div class="phonerow">' +
+      '<select id="gcountry" aria-label="País">' + opts + '</select>' +
+      '<input id="gphone" type="tel" inputmode="numeric" placeholder="Tu número" autocomplete="tel" value="' + esc(guestPhone) + '">' +
+      '</div>' +
       '<p class="hint">La profesional te escribirá por WhatsApp para confirmar los detalles.</p>' +
       '<button class="linkbtn" id="back2">← Cambiar fecha o turno</button>' +
       '<button class="btn" id="confirmBtn">Confirmar reserva</button>';
     show(h);
+    document.getElementById('gcountry').onchange = function () {
+      guestCountry = Number(this.value) || 0;
+      document.getElementById('gphoneLabel').textContent =
+        'WhatsApp (' + digitsText(country()) + ')';
+    };
     document.getElementById('back2').onclick = function () { renderStep2(); };
     document.getElementById('confirmBtn').onclick = submitBooking;
   }
@@ -360,14 +409,18 @@
     var nameEl = document.getElementById('gname');
     var phoneEl = document.getElementById('gphone');
     guestName = nameEl.value.trim();
-    guestPhone = digitsOnly(phoneEl.value);
+    guestPhone = phoneEl.value.trim();
+    var c = country();
+    var local = localPhone(guestPhone, c);
     var bad = false;
     if (!guestName) { nameEl.classList.add('bad'); bad = true; } else { nameEl.classList.remove('bad'); }
-    if (guestPhone.length !== 10) { phoneEl.classList.add('bad'); bad = true; } else { phoneEl.classList.remove('bad'); }
+    if (!local) { phoneEl.classList.add('bad'); bad = true; } else { phoneEl.classList.remove('bad'); }
     if (bad) {
-      renderStep3('Revisa tus datos: escribe tu nombre y un WhatsApp de 10 dígitos.');
+      renderStep3('Revisa tus datos: escribe tu nombre y un WhatsApp de ' + digitsText(c) +
+        ' para ' + c[0] + ' (+' + c[1] + ').');
       return;
     }
+    guestPhone = local;
     var btn = document.getElementById('confirmBtn');
     btn.disabled = true;
     btn.textContent = 'Confirmando…';
@@ -378,7 +431,7 @@
       service_ids: serviceNames(),
       total_price: totalPrice(),
       guest_name: guestName,
-      guest_phone: guestPhone
+      guest_phone: canonicalPhone(guestPhone, c)
     };
     var r, j = null;
     try {
@@ -411,9 +464,9 @@
   // ---------- Éxito ----------
   function renderSuccess() {
     var addr = (mani.salon_address || '').trim();
-    var waNum = digitsOnly(mani.whatsapp_number || '');
-    if (waNum.length === 10) waNum = '52' + waNum;
-    else if (waNum.length === 11 && waNum.charAt(0) === '1') waNum = '52' + waNum.slice(1);
+    var waRaw = (mani.whatsapp_number || '').trim();
+    var waNum = digitsOnly(waRaw);
+    if (waRaw.charAt(0) !== '+' && waNum.length === 10) waNum = '52' + waNum;
     var svcLine = serviceNames().join(' + ');
     var dateStr = prettyDate(selDate);
     // Google Calendar (hora local, 60 min o la duración del servicio)
