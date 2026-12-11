@@ -1,1 +1,16 @@
-[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.bookingfred.app","sha256_cert_fingerprints":["83:3F:B5:C9:80:3A:53:DD:58:74:9B:7B:C4:C4:39:86:1F:DB:7C:64:F1:BF:12:61:A7:95:35:BC:53:CE:9B:30"]}}]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.bookingfred.app",
+      "sha256_cert_fingerprints": [
+        "BE:78:4A:C1:8D:C0:21:30:C8:F9:A4:48:6E:42:5B:0E:4F:62:4C:C1:24:6D:47:59:52:43:16:DC:2F:61:0D:63",
+        "89:37:75:D1:41:72:CE:21:72:F1:9A:47:3C:6B:6A:CE:EB:1F:87:94:2D:C6:B0:18:88:1C:4E:2C:67:1A:9C:F9",
+        "83:3F:B5:C9:80:3A:53:DD:58:74:9B:7B:C4:C4:39:86:1F:DB:7C:64:F1:BF:12:61:A7:95:35:BC:53:CE:9B:30"
+      ]
+    }
+  }
+]
