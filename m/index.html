@@ -204,6 +204,15 @@
   function selectedExtrasList() {
     return services.filter(function (s) { return s.is_extra === true && selExtras[s.id]; });
   }
+  // Bloqueo por duración (run122): apagado = turnos fijos de siempre;
+  // encendido = la cita aparta servicio + extras y solo se ofrecen
+  // inicios que no chocan y terminan antes del cierre.
+  function durationBlocking() { return mani && mani.duration_blocking_enabled === true; }
+  function selectedDuration() {
+    var d = selService ? (Number(selService.duration_minutes) || 0) : 0;
+    selectedExtrasList().forEach(function (x) { d += Number(x.duration_minutes) || 0; });
+    return d <= 0 ? 60 : d;
+  }
   function totalPrice() {
     var t = selService ? (Number(selService.price) || 0) : 0;
     selectedExtrasList().forEach(function (s) { t += Number(s.price) || 0; });
@@ -288,9 +297,27 @@
   async function loadSlotsFor(d) {
     var key = dateKey(d);
     var res = await sb.rpc('occupied_slots', { p_manicurist_id: id, p_date: key });
-    var blocked = {}, taken = {};
-    (res.data || []).forEach(function (r) { taken[r.slot_time] = true; });
-    var free = offeredSlots(d).filter(function (t) { return !blocked[t] && !taken[t]; });
+    var rows = res.data || [];
+    var dur = selectedDuration();
+    var closeMin = mani.close_time ? slotMinutes(mani.close_time) : 0;
+    var free = offeredSlots(d).filter(function (t) {
+      var start = slotMinutes(t);
+      if (!durationBlocking()) {
+        // Apagado, como siempre: solo desaparece el inicio exacto de una
+        // reserva confirmada o un bloqueo manual.
+        return !rows.some(function (r) {
+          return (r.slot_time + '').slice(0, 5) === (t + '').slice(0, 5) && (r.kind === 'blocked' || r.status === 'confirmed');
+        });
+      }
+      var end = start + dur;
+      if (end > 1440) return false;
+      if (closeMin > 0 && end > closeMin) return false;
+      return !rows.some(function (r) {
+        var rStart = slotMinutes(r.slot_time);
+        var rEnd = rStart + (r.duration_minutes == null ? 60 : Math.max(Number(r.duration_minutes) || 0, 1));
+        return rStart < end && start < rEnd;
+      });
+    });
     if (key === dateKey(new Date())) {
       var now = new Date();
       var cutoff = now.getHours() * 60 + now.getMinutes() + minNoticeMinutes();
@@ -315,6 +342,10 @@
       h += '<button class="date' + (sel ? ' sel' : '') + (off ? ' off' : '') + '" data-date="' + dateKey(d) + '"' + (off ? ' disabled' : '') + '>' +
         '<div class="wd">' + WD[d.getDay()] + '</div><div class="dn">' + d.getDate() + '</div><div class="mo">' + MO[d.getMonth()] + '</div></button>';
     });
+    if (durationBlocking()) {
+      h += '<p class="hint">Esta profesional aparta el tiempo según la duración: lo que elegiste dura ' +
+        selectedDuration() + ' min, así que solo se ofrecen inicios que no chocan con otra cita y terminan antes de su cierre.</p>';
+    }
     h += '</div><h3>Turnos libres · <span id="dateLabel">' + esc(prettyDate(selDate)) + '</span></h3>' +
       '<div id="slotsBox"><p class="hint">Cargando turnos…</p></div>' +
       '<button class="linkbtn" id="back1">← Cambiar servicio</button>' +
@@ -444,11 +475,19 @@
     }
     if (!r.ok) {
       var code = (j && (j.error || j.code)) || '';
+      if (j && j.message && j.message.indexOf('no cabe') !== -1) {
+        selSlot = null;
+        renderStep2();
+        var box2 = document.getElementById('slotsBox');
+        if (box2) box2.insertAdjacentHTML('beforebegin', '<p class="err">Ese servicio no cabe antes del cierre. Elige un turno más temprano.</p>');
+        refreshSlots();
+        return;
+      }
       if (code === 'taken' || (j && j.message && j.message.indexOf('taken') !== -1)) {
         selSlot = null;
         renderStep2();
         var box = document.getElementById('slotsBox');
-        if (box) box.insertAdjacentHTML('beforebegin', '<p class="err">Ese turno ya se reservó. Elige otro turno.</p>');
+        if (box) box.insertAdjacentHTML('beforebegin', '<p class="err">Ese horario ya se ocupó. Elige otro turno.</p>');
         refreshSlots();
         return;
       }
@@ -468,7 +507,7 @@
     var svcLine = serviceNames().join(' + ');
     var dateStr = prettyDate(selDate);
     // Google Calendar (hora local, 60 min o la duración del servicio)
-    var dur = (selService && selService.duration_minutes) ? Number(selService.duration_minutes) : 60;
+    var dur = selectedDuration();
     var start = new Date(selDate);
     var p = selSlot.split(':');
     start.setHours(Number(p[0]), Number(p[1]), 0, 0);
@@ -536,7 +575,7 @@
     try {
       var results = await Promise.all([
         sb.from('manicurists')
-          .select('business_name,salon_colonia,salon_lat,salon_lng,salon_visible,working_days,min_notice_value,min_notice_unit,booking_window_days,subscription_status,free_indefinite')
+          .select('business_name,salon_colonia,salon_lat,salon_lng,salon_visible,working_days,min_notice_value,min_notice_unit,booking_window_days,subscription_status,free_indefinite,duration_blocking_enabled,close_time')
           .eq('id', id).maybeSingle(),
         sb.from('services').select('id,name,price,duration_minutes,is_active,is_extra,is_deleted').eq('manicurist_id', id),
         sb.from('fixed_slots').select('slot_time,is_active').eq('manicurist_id', id),
