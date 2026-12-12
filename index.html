@@ -151,10 +151,10 @@
 
   async function load() {
     listEl.innerHTML = '<p class="muted">Buscando profesionales…</p>';
-    var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,salon_visible,subscription_status,free_until,free_indefinite,categories,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
+    var res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,salon_visible,subscription_status,free_indefinite,categories,services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
     if (res.error && /categories/i.test(res.error.message || '')) {
       // La columna categories aún no existe: reintentar sin ella y tratarla como vacía.
-      res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,salon_visible,subscription_status,free_until,free_indefinite,profiles(full_name),services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
+      res = await sb.from('manicurists').select('id,business_name,salon_colonia,salon_lat,salon_lng,salon_visible,subscription_status,free_indefinite,services(name,price,is_active,is_extra,is_deleted),reviews(stars)');
     }
     if (res.error) { listEl.innerHTML = '<p class="muted">No se pudieron cargar los profesionales. Inténtalo de nuevo.</p>'; return; }
     // Visibilidad pública: suscripción activa o gratis sin límite, Y el
@@ -164,6 +164,11 @@
       if (r.free_indefinite) return true;
       return r.subscription_status === 'active';
     });
+    var personNames = {};
+    try {
+      var nm = await sb.rpc('public_names', { p_ids: rows.map(function (r) { return r.id; }) });
+      (nm.data || []).forEach(function (n) { personNames[n.id] = n.full_name; });
+    } catch (e) { /* sin nombres personales, se usa el nombre del negocio */ }
     var items = rows.map(function (r) {
       var svcs = (r.services || []).filter(function (s) { return s.is_active && !s.is_extra && !s.is_deleted; });
       var from = svcs.length ? Math.min.apply(null, svcs.map(function (s) { return s.price; })) : 0;
@@ -174,7 +179,7 @@
       return {
         id: r.id,
         cats: Array.isArray(r.categories) ? r.categories : [],
-        name: (r.business_name && r.business_name.trim()) ? r.business_name : ((r.profiles && r.profiles.full_name) || 'Profesional'),
+        name: (r.business_name && r.business_name.trim()) ? r.business_name : (personNames[r.id] || 'Profesional'),
         zone: r.salon_colonia || '',
         from: from, rating: rating, reviews: rv.length, dist: dist,
         lat: r.salon_lat, lng: r.salon_lng,

@@ -78,6 +78,7 @@
   var params = new URLSearchParams(location.search);
   var id = params.get('id');
 
+  var guestWa = ''; var guestAddr = '';
   var mani = null, services = [], fixedSlots = [], exceptions = [], reviewsAvg = null, reviewsCount = 0;
   var selService = null, selExtras = {}, selDate = null, selSlot = null;
   var guestName = '', guestPhone = '', guestCountry = 0;
@@ -178,7 +179,7 @@
   function maniName() {
     return (mani.business_name && mani.business_name.trim())
       ? mani.business_name.trim()
-      : ((mani.profiles && mani.profiles.full_name) || 'Manicurista');
+      : (mani.person_name || 'Manicurista');
   }
   function reviewsLine() {
     if (!reviewsCount) return '';
@@ -286,13 +287,9 @@
 
   async function loadSlotsFor(d) {
     var key = dateKey(d);
-    var res = await Promise.all([
-      sb.from('blocked_slots').select('slot_time').eq('manicurist_id', id).eq('blocked_date', key),
-      sb.from('bookings').select('slot_time').eq('manicurist_id', id).eq('booking_date', key).eq('status', 'confirmed')
-    ]);
+    var res = await sb.rpc('occupied_slots', { p_manicurist_id: id, p_date: key });
     var blocked = {}, taken = {};
-    (res[0].data || []).forEach(function (r) { blocked[r.slot_time] = true; });
-    (res[1].data || []).forEach(function (r) { taken[r.slot_time] = true; });
+    (res.data || []).forEach(function (r) { taken[r.slot_time] = true; });
     var free = offeredSlots(d).filter(function (t) { return !blocked[t] && !taken[t]; });
     if (key === dateKey(new Date())) {
       var now = new Date();
@@ -458,13 +455,14 @@
       renderStep3('No pudimos confirmar tu reserva. Inténtalo de nuevo en unos minutos.');
       return;
     }
+    guestWa = (j && j.whatsapp_number) || ''; guestAddr = (j && j.salon_address) || '';
     renderSuccess();
   }
 
   // ---------- Éxito ----------
   function renderSuccess() {
-    var addr = (mani.salon_address || '').trim();
-    var waRaw = (mani.whatsapp_number || '').trim();
+    var addr = (guestAddr || '').trim();
+    var waRaw = (guestWa || '').trim();
     var waNum = digitsOnly(waRaw);
     if (waRaw.charAt(0) !== '+' && waNum.length === 10) waNum = '52' + waNum;
     var svcLine = serviceNames().join(' + ');
@@ -538,7 +536,7 @@
     try {
       var results = await Promise.all([
         sb.from('manicurists')
-          .select('business_name,salon_colonia,salon_address,salon_lat,salon_lng,salon_visible,whatsapp_number,working_days,min_notice_value,min_notice_unit,booking_window_days,subscription_status,free_until,free_indefinite,profiles(full_name)')
+          .select('business_name,salon_colonia,salon_lat,salon_lng,salon_visible,working_days,min_notice_value,min_notice_unit,booking_window_days,subscription_status,free_indefinite')
           .eq('id', id).maybeSingle(),
         sb.from('services').select('id,name,price,duration_minutes,is_active,is_extra,is_deleted').eq('manicurist_id', id),
         sb.from('fixed_slots').select('slot_time,is_active').eq('manicurist_id', id),
@@ -554,6 +552,10 @@
       return;
     }
     mani = mRes.data;
+    try {
+      var nm = await sb.rpc('public_names', { p_ids: [id] });
+      if (nm.data && nm.data.length) mani.person_name = nm.data[0].full_name;
+    } catch (e) { /* se usa el nombre del negocio */ }
     if (mani.salon_visible === false) {
       show('<h2>' + esc(maniName()) + '</h2><p>Este perfil no está visible por ahora. Pídele a tu profesional que te comparta su link de nuevo cuando esté disponible.</p>');
       return;
@@ -567,10 +569,10 @@
     fixedSlots = slotRes.data || [];
     exceptions = exRes.data || [];
     try {
-      var rRes = await sb.from('reviews').select('rating').eq('manicurist_id', id);
+      var rRes = await sb.from('reviews').select('stars').eq('manicurist_id', id);
       if (!rRes.error && rRes.data && rRes.data.length) {
         var sum = 0;
-        rRes.data.forEach(function (r) { sum += Number(r.rating) || 0; });
+        rRes.data.forEach(function (r) { sum += Number(r.stars) || 0; });
         reviewsCount = rRes.data.length;
         reviewsAvg = sum / reviewsCount;
       }
