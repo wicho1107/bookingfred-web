@@ -62,7 +62,7 @@
 <div class="wrap">
   <h1><a href="https://bookingfred.com/">BookingFred</a></h1>
   <p class="tag">Reserva tu servicio</p>
-  <div id="mapWrap" style="display:none"><div id="salonMap" style="height:220px;border-radius:16px;margin-bottom:16px"></div></div>
+  <div id="mapWrap" style="display:none"><div id="salonMap" style="height:220px;border-radius:16px;margin-bottom:8px"></div><a id="directionsLink" class="btn secondary" style="display:none;margin:0 0 16px" href="#" target="_blank" rel="noopener">Cómo llegar en Google Maps →</a></div>
   <div class="card" id="card">
     <p id="status">Cargando perfil…</p>
   </div>
@@ -498,6 +498,21 @@
     renderSuccess();
   }
 
+  // Ruta con las coordenadas del pin (igual que la app); la dirección en
+  // texto solo es respaldo si el local no tiene pin guardado.
+  function directionsUrl(fallbackAddr) {
+    if (mani && mani.salon_lat != null && mani.salon_lng != null) {
+      var lat = Number(mani.salon_lat), lng = Number(mani.salon_lng);
+      if (isFinite(lat) && isFinite(lng)) {
+        return 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
+      }
+    }
+    if (fallbackAddr) {
+      return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(fallbackAddr);
+    }
+    return '';
+  }
+
   // ---------- Éxito ----------
   function renderSuccess() {
     var addr = (guestAddr || '').trim();
@@ -527,9 +542,12 @@
       esc(dateStr) + ' · <b>' + esc(selSlot.slice(0, 5)) + '</b><br>' +
       esc(svcLine) + '<br>' +
       'Total estimado: <b>' + money(totalPrice()) + '</b> · se paga en persona en el local</p>';
-    if (addr) {
-      h += '<div class="addr"><b>Dirección del local</b><br>' + esc(addr) +
-        '<br><a href="https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(addr) + '" target="_blank" rel="noopener">Cómo llegar en Google Maps →</a></div>';
+    var dirUrl = directionsUrl(addr);
+    if (addr || dirUrl) {
+      h += '<div class="addr">';
+      if (addr) h += '<b>Dirección del local</b><br>' + esc(addr);
+      if (dirUrl) h += (addr ? '<br>' : '') + '<a href="' + dirUrl + '" target="_blank" rel="noopener">Cómo llegar en Google Maps →</a>';
+      h += '</div>';
     }
     h += reviewsLine();
     if (waNum) {
@@ -618,6 +636,9 @@
     } catch (e) { /* resumen de opiniones oculto, la página sigue funcionando */ }
     if (mani.salon_lat != null && mani.salon_lng != null) {
       document.getElementById('mapWrap').style.display = 'block';
+      var dLink = document.getElementById('directionsLink');
+      var dUrl = directionsUrl('');
+      if (dLink && dUrl) { dLink.href = dUrl; dLink.style.display = 'block'; }
       ensureMaps(initSalonMap);
     }
     renderStep1();
