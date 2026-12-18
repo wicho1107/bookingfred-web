@@ -167,10 +167,12 @@
     if (ex && ex.type === 'special') {
       var s = ex.slots || [];
       return s.map(function (x) { return (typeof x === 'string') ? x : x.slot_time; })
-        .filter(function (x) { return !!x; }).sort();
+        .filter(function (x) { return !!x; })
+        .sort(function (a, b) { return slotMinutes(a) - slotMinutes(b); });
     }
     return fixedSlots.filter(function (s) { return s.is_active !== false; })
-      .map(function (s) { return s.slot_time; }).sort();
+      .map(function (s) { return s.slot_time; })
+      .sort(function (a, b) { return slotMinutes(a) - slotMinutes(b); });
   }
   function slotMinutes(t) {
     var p = (t + '').split(':');
