@@ -157,10 +157,23 @@
     }
     return null;
   }
+  function weeklyDay(d) {
+    if (!mani || mani.schedule_mode !== 'weekly' || !mani.weekly_schedule) return null;
+    return mani.weekly_schedule[String(weekdayNum(d))] || null;
+  }
   function worksThatDay(d) {
     var ex = exceptionFor(dateKey(d));
     if (ex) return ex.type === 'special';
+    var wd = weeklyDay(d);
+    if (wd) return wd.working === true;
+    if (mani && mani.schedule_mode === 'weekly') return false;
     return workingDays().indexOf(weekdayNum(d)) !== -1;
+  }
+  function closeForDay(d) {
+    var ex = exceptionFor(dateKey(d));
+    if (ex && ex.type === 'special') return mani.close_time;
+    var wd = weeklyDay(d);
+    return (wd && wd.close) ? wd.close : mani.close_time;
   }
   function offeredSlots(d) {
     var ex = exceptionFor(dateKey(d));
@@ -170,6 +183,13 @@
         .filter(function (x) { return !!x; })
         .sort(function (a, b) { return slotMinutes(a) - slotMinutes(b); });
     }
+    var wd = weeklyDay(d);
+    if (wd) {
+      return (wd.working === true ? (wd.slots || []) : [])
+        .map(function (x) { return (x + '').slice(0, 5); })
+        .sort(function (a, b) { return slotMinutes(a) - slotMinutes(b); });
+    }
+    if (mani && mani.schedule_mode === 'weekly') return [];
     return fixedSlots.filter(function (s) { return s.is_active !== false; })
       .map(function (s) { return s.slot_time; })
       .sort(function (a, b) { return slotMinutes(a) - slotMinutes(b); });
@@ -301,7 +321,7 @@
     var res = await sb.rpc('occupied_slots', { p_manicurist_id: id, p_date: key });
     var rows = res.data || [];
     var dur = selectedDuration();
-    var closeMin = mani.close_time ? slotMinutes(mani.close_time) : 0;
+    var closeT = closeForDay(d); var closeMin = closeT ? slotMinutes(closeT) : 0;
     var free = offeredSlots(d).filter(function (t) {
       var start = slotMinutes(t);
       if (!durationBlocking()) {
@@ -595,7 +615,7 @@
     try {
       var results = await Promise.all([
         sb.from('manicurists')
-          .select('business_name,salon_colonia,salon_lat,salon_lng,salon_visible,working_days,min_notice_value,min_notice_unit,booking_window_days,subscription_status,free_indefinite,duration_blocking_enabled,close_time')
+          .select('business_name,salon_colonia,salon_lat,salon_lng,salon_visible,working_days,min_notice_value,min_notice_unit,booking_window_days,subscription_status,free_indefinite,duration_blocking_enabled,close_time,open_time,schedule_mode,weekly_schedule')
           .eq('id', id).maybeSingle(),
         sb.from('services').select('id,name,price,duration_minutes,is_active,is_extra,is_deleted').eq('manicurist_id', id),
         sb.from('fixed_slots').select('slot_time,is_active').eq('manicurist_id', id),
