@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reserva tu servicio · BookingFred</title>
+<title>Reserva tu cita · BookingFred</title>
+<meta name="description" content="Reserva tu cita en línea en BookingFred: elige servicio, día y horario libre.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BookingFred">
+<meta property="og:title" content="Reserva tu cita · BookingFred">
+<meta property="og:description" content="Elige servicio, día y horario libre. Reserva directa, sin instalar nada.">
+<meta property="og:url" content="https://bookingfred.com/m/">
+<meta name="twitter:card" content="summary">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #FFF5F7; color: #222; }
@@ -77,6 +84,13 @@
   var card = document.getElementById('card');
   var params = new URLSearchParams(location.search);
   var id = params.get('id');
+  // Enlace corto (run151): /m/<slug> o /m/?slug=<slug>. El enlace viejo
+  // /m/?id=<uuid> sigue funcionando igual.
+  var slug = (params.get('slug') || '').toLowerCase();
+  if (!slug) {
+    var seg = location.pathname.split('/').filter(function (x) { return !!x; });
+    if (seg.length >= 2 && seg[0] === 'm') slug = decodeURIComponent(seg[1]).toLowerCase();
+  }
 
   var guestWa = ''; var guestAddr = '';
   var mani = null, services = [], fixedSlots = [], exceptions = [], reviewsAvg = null, reviewsCount = 0;
@@ -573,7 +587,7 @@
     }
     h += reviewsLine();
     if (waNum) {
-      h += '<a class="btn green" href="https://wa.me/' + waNum + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" rel="noopener">Escribirle por WhatsApp</a>';
+      h += '<a class="btn green" href="https://wa.me/' + waNum + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" rel="noopener">Avisar por WhatsApp</a>';
     }
     h += '<a class="btn secondary" href="' + calUrl + '" target="_blank" rel="noopener">Agregar a Google Calendar</a>' +
       '<a class="btn secondary" href="bookingfred://manicurista/' + encodeURIComponent(id) + '">Abrir en la app</a>' +
@@ -604,7 +618,36 @@
   }
 
   // ---------- Carga inicial ----------
+  function slugifyName(n) {
+    return (n || '').toLowerCase()
+      .replace(/[áàäâ]/g, 'a').replace(/[éèëê]/g, 'e').replace(/[íìïî]/g, 'i')
+      .replace(/[óòöô]/g, 'o').replace(/[úùüû]/g, 'u').replace(/ñ/g, 'n')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
   async function init() {
+    if (!id && slug) {
+      try {
+        var rr = await sb.rpc('resolve_booking_slug', { p_slug: slug });
+        var row = (rr.data && rr.data[0]) || null;
+        if (!row) {
+          showErr('Este enlace no es válido. Pídele a tu profesional que te comparta su enlace de reservas de nuevo.');
+          return;
+        }
+        if (row.salon_visible === false) {
+          show('<h2>' + esc(row.business_name || 'BookingFred') + '</h2><p>Este local no está recibiendo reservas por ahora.</p>');
+          return;
+        }
+        if (!row.free_indefinite && row.subscription_status !== 'active') {
+          show('<h2>' + esc(row.business_name || 'BookingFred') + '</h2><p>Esta profesional aún no está recibiendo reservas por ahora.</p>');
+          return;
+        }
+        id = row.id;
+      } catch (e) {
+        showErr('No pudimos cargar el perfil. Revisa tu conexión e inténtalo de nuevo.');
+        return;
+      }
+    }
     if (!id) {
       showErr('Este link no es válido. Pídele a tu profesional que te comparta su perfil de nuevo.');
       return;
@@ -663,7 +706,23 @@
       if (dLink && dUrl) { dLink.href = dUrl; dLink.style.display = 'block'; }
       ensureMaps(initSalonMap);
     }
+    document.title = 'Reserva tu cita con ' + maniName() + ' · BookingFred';
+    // Enlace con servicio o fecha preseleccionados (?servicio=gelish&fecha=2027-01-02)
+    var wantSvc = slugifyName(params.get('servicio') || '');
+    if (wantSvc) {
+      var found = services.filter(function (x) {
+        return x.is_extra !== true && x.is_active !== false && x.is_deleted !== true &&
+          slugifyName(x.name) === wantSvc;
+      })[0];
+      if (found) selService = found;
+    }
     renderStep1();
+    var wantDate = params.get('fecha') || '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(wantDate) && selService) {
+      dateList = buildDateList();
+      var fd = dateList.filter(function (d) { return dateKey(d) === wantDate; })[0];
+      if (fd && worksThatDay(fd)) { selDate = fd; renderStep2(); }
+    }
   }
 
   init();
