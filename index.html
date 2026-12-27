@@ -34,8 +34,10 @@
   .m .sub { font-size: 13px; color: #888; margin-top: 2px; }
   .m a { color: #262626; font-weight: bold; font-size: 14px; white-space: nowrap; text-decoration: none; }
   .muted { color: #888; font-size: 13px; text-align: center; }
-  .badges { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+  .badges { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 12px; }
   .badge { border: 2px solid #ddd; border-radius: 10px; padding: 8px 14px; font-size: 13px; color: #888; text-align: center; }
+  .playBadge { display: inline-block; line-height: 0; }
+  .playBadge img { height: 54px; width: auto; }
   footer { text-align: center; font-size: 13px; color: #888; margin-top: 8px; }
   footer a { color: #262626; text-decoration: none; }
 </style>
@@ -49,8 +51,8 @@
   <div class="card">
     <h2>Descarga la app</h2>
     <div class="badges">
+      <a class="playBadge" href="https://play.google.com/store/apps/details?id=com.bookingfred.app" target="_blank" rel="noopener" aria-label="Descargar BookingFred en Google Play"><img src="/assets/google-play-badge-es.png" alt="Disponible en Google Play"></a>
       <div class="badge">App Store<br><b>Próximamente</b></div>
-      <div class="badge">Google Play<br><b>Próximamente</b></div>
       <!-- APK Android: cuando esté el release, cambiar este badge por el enlace de descarga directa del APK -->
       <div class="badge">APK Android<br><b>Próximamente</b></div>
     </div>
@@ -76,7 +78,7 @@
   <div class="card">
     <h2>¿Ofreces servicios?</h2>
     <p style="margin:0 0 6px;font-size:15px">Publica tus servicios, recibe reservas en línea y cobra tu suscripción desde la app.</p>
-    <p class="muted" style="margin:0">La app para profesionales llega pronto a las tiendas.</p>
+    <p class="muted" style="margin:0">Ya disponible en Google Play. App Store, próximamente.</p>
   </div>
 
   <footer>BookingFred · bookingfred.com<br><a href="/privacidad/">Aviso de privacidad</a> · <a href="/terminos/">Términos del servicio</a> · <a href="/eliminar-cuenta/">Eliminar mi cuenta</a> · <a href="/cancelar/">Cancelar suscripción</a></footer>
