@@ -571,7 +571,7 @@
       '&dates=' + gcal(start) + '/' + gcal(end) +
       '&details=' + encodeURIComponent(svcLine + ' · Total estimado: ' + money(totalPrice()) + ' (se paga en persona en el local). ' + (addr ? 'Dirección: ' + addr + '.' : '')) +
       '&ctz=America/Mexico_City';
-    var waMsg = 'Hola ' + maniName() + ' 💅🏻 Soy ' + guestName + ', acabo de reservar una cita contigo para el ' +
+    var waMsg = 'Hola ' + maniName() + ', soy ' + guestName + ', acabo de reservar una cita contigo para el ' +
       dateStr + ' a las ' + selSlot.slice(0, 5) + ' (' + svcLine + ', total estimado ' + money(totalPrice()) + '). ¡Gracias!';
     var h = '<h2 class="ok">¡Tu cita quedó reservada! 🎉</h2>' +
       '<p class="sum"><b>' + esc(maniName()) + '</b><br>' +
