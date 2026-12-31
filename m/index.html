@@ -581,6 +581,20 @@
       '&dates=' + gcal(start) + '/' + gcal(end) +
       '&details=' + encodeURIComponent(svcLine + ' · Total estimado: ' + money(totalPrice()) + ' (se paga en persona en el local). ' + (addr ? 'Dirección: ' + addr + '.' : '')) +
       '&ctz=America/Mexico_City';
+    // Archivo .ics con alarma 15 min antes: el enlace TEMPLATE de Google
+    // no permite fijar recordatorio, el .ics sí (VALARM -PT15M).
+    function icsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+    var ics = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BookingFred//Citas//ES','BEGIN:VEVENT',
+      'UID:' + start.getTime() + '@bookingfred.com',
+      'DTSTAMP:' + gcal(new Date()),
+      'DTSTART:' + gcal(start),
+      'DTEND:' + gcal(end),
+      'SUMMARY:' + icsEsc('Reserva · ' + maniName()),
+      'DESCRIPTION:' + icsEsc(svcLine + ' · Total estimado: ' + money(totalPrice()) + ' (se paga en persona en el local).' + (addr ? ' Dirección: ' + addr + '.' : '')),
+      'BEGIN:VALARM','TRIGGER:-PT15M','ACTION:DISPLAY',
+      'DESCRIPTION:' + icsEsc('Reserva · ' + maniName()),
+      'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+    var icsUrl = URL.createObjectURL(new Blob([ics], {type: 'text/calendar'}));
     var waMsg = 'Hola ' + maniName() + ', soy ' + guestName + ', acabo de reservar una cita contigo para el ' +
       dateStr + ' a las ' + selSlot.slice(0, 5) + ' (' + svcLine + ', total estimado ' + money(totalPrice()) + '). ¡Gracias!';
     var h = '<h2 class="ok">¡Tu cita quedó reservada! 🎉</h2>' +
@@ -599,7 +613,8 @@
     if (waNum) {
       h += '<a class="btn green" href="https://wa.me/' + waNum + '?text=' + encodeURIComponent(waMsg) + '" target="_blank" rel="noopener">Avisar por WhatsApp</a>';
     }
-    h += '<a class="btn secondary" href="' + calUrl + '" target="_blank" rel="noopener">Agregar a Google Calendar</a>' +
+    h += '<a class="btn secondary" href="' + icsUrl + '" download="cita-bookingfred.ics">Agregar al calendario · alarma 15 min antes</a>' +
+      '<a class="btn secondary" href="' + calUrl + '" target="_blank" rel="noopener">Agregar a Google Calendar</a>' +
       '<a class="btn secondary" href="bookingfred://manicurista/' + encodeURIComponent(id) + '">Abrir en la app</a>' +
       '<p class="hint">Si todavía no tienes la app, descárgala para ver profesionales cerca de ti en tiempo real.</p>';
     show(h);
